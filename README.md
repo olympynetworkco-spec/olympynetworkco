@@ -51,7 +51,7 @@ desktop/ollama
 desktop/data
 /Applications/python4
 
-One thing you'll need to fix right after that: The script has olympynetworkco hardcoded in the file paths (e.g., BASE = Path("/Users/olympynetworkco/Desktop/") and DATA_DIR = Path("/Users/olympynetworkco/Desktop/data")). Since you're now running as artiomstriuc, it will fail to find the folder.
+One thing you'll need to fix right after that: The script has olympynetworkco hardcoded in the file paths (e.g., BASE = Path("/Users/olympynetworkco/Desktop/") and DATA_DIR = Path("/Users/olympynetworkco/Desktop/data")). Since you're now running as your name, it will fail to find the folder.
 
 Before you run it, open raphael-nba.py4 in a text editor and do a find-and-replace:
 Replace all instances of /Users/olympynetworkco/ with /Users/name/ in scripts , they are small but dynamic to all agents.
