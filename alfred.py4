@@ -16,7 +16,7 @@
 #+--|════════════════════════════════════════════════════════════════════
 #+--| chapter 7 import tower
 #+--|════════════════════════════════════════════════════════════════════
-
+#+--|
 import sys
 import os
 import json
@@ -35,16 +35,80 @@ import http.server
 import socketserver
 import asyncio
 import math
+import asyncio
+import edge_tts
+
 
 
 from datetime import datetime, timedelta
 from pathlib import Path
+
+#+--|════════════════════════════════════════════════════════════════════
+
+
+def print_alfred_banner():
+    BLUE = "\033[94m"
+    CYAN = "\033[96m"
+    BOLD = "\033[1m"
+    RESET = "\033[0m"
+
+    banner = f"""{BLUE}
+#+--|══════════════════════════════════════════════════════════════════
+#+--|| i◟¥◞i      任 | 何 | 都 | 可 | 以 | 运 | 行                      ║
+#+--|══════════════════════════════════════════════════════════════════
+#+--|  █████   ██      ███████  ██████  ███████ ██████
+#+--| ██   ██  ██      ██       ██   ██ ██      ██   ██
+#+--| ███████  ██      █████    ██████  █████   ██   ██
+#+--| ██   ██  ██      ██       ██   ██ ██      ██   ██
+#+--| ██   ██  ███████ ██       ██   ██ ███████ ██████
+#+--|══════════════════════════════════════════════════════════════════
+#+--|.      "S-G-WATCHMAN • SEAL GUARD ACTIVE".                       ║
+#+--|══════════════════════════════════════════════════════════════════
+
+{RESET}"""
+    print(banner)
+    print(f"{CYAN}❄️  Anyone can run — 任 | 何 | 都 | 可 | 以 | 运 | 行  ❄️{RESET}\n")
+
+
 
 
 #+--|════════════════════════════════════════════════════════════════════
 
 from dotenv import load_dotenv
 load_dotenv("/Users/olympynetworkco/Desktop/ollama/env.txt")
+
+
+DATA_DIR = "/Users/olympynetworkco/Desktop/data"
+
+FAVICON_PATH = "/Users/olympynetworkco/Desktop/themes/alfred/favicon.ico"
+
+
+
+THOMAS_VOICE = "en-GB-RyanNeural"   # Neural Ryan (British male) — matches Thomas v2.1
+THOMAS_AUDIO = "/Users/olympynetworkco/Desktop/data/arthur_voice.mp3"
+
+
+#+--|════════════════════════════════════════════════════════════════════
+#+--|  the biography and paths
+#+--|════════════════════════════════════════════════════════════════════
+BASE = Path("/Users/olympynetworkco/Desktop/data")
+BASE.mkdir(parents=True, exist_ok=True)
+
+STATE_FILE  = BASE / "alfred.state.json"
+MEMORY_FILE = BASE / "alfred_memory.txt"
+GOALS_FILE  = BASE / "alfred_goals.json"
+
+#+--|════════════════════════════════════════════════════════════════════
+#+--| ALFRED'S BIO PATHS
+#+--|════════════════════════════════════════════════════════════════════
+BIO_LIVE = "/Users/olympynetworkco/Desktop/ollama/alfred-bio.json"
+BIO_STORAGE = "/Applications/python4/alfred/alfred-bio.json"
+
+#+--|════════════════════════════════════════════════════════════════════
+#+--| ALFRED'S book PATHS
+#+--|════════════════════════════════════════════════════════════════════
+BOOK_FILE = BASE / "alfred_book.json"
+
 
 #+--|════════════════════════════════════════════════════════════════════
 #+--| def log_info(msg): error : and warning
@@ -70,7 +134,7 @@ def log_warning(msg):
         f.write(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | ALFRED | WARNING | {msg}\n")
 
 #+--|════════════════════════════════════════════════════════════════════
-#+--| CHAPTER 7: tower
+#+--| CHAPTER 7: tower color
 #+--|════════════════════════════════════════════════════════════════════
 R = "\033[0m"
 BOLD = "\033[1m"
@@ -144,22 +208,32 @@ def get_uptime():
     h, r = divmod(up, 3600)
     m, s = divmod(r, 60)
     return f"{h:02d}:{m:02d}:{s:02d}"
+
+
 #+--|════════════════════════════════════════════════════════════════════
-#+--|  # ─── VOICE — macOS say (Apple default) ───
+#+--|  # ─── VOICE — Thomas (Edge TTS, neural Ryan) ───
 #+--|════════════════════════════════════════════════════════════════════
 
-# ─── VOICE — macOS say (Apple default) ───
-THOMAS_VOICE = "Daniel"   # run `say -v '?'` to list all
 
 def speak(text, voice=THOMAS_VOICE):
-    """Apple default TTS — offline, never 403s."""
-    out = "/Users/olympynetworkco/Desktop/data/alfred_call.m4a"
+    """Thomas speaks via Edge TTS. Sync wrapper so Alfred's code needs no changes."""
+    async def _speak():
+        try:
+            communicate = edge_tts.Communicate(text, voice)
+            await communicate.save(THOMAS_AUDIO)
+            subprocess.run(["afplay", THOMAS_AUDIO], check=False)
+        except edge_tts.exceptions.NoAudioReceived:
+            print("❌ NoAudioReceived — try downgrading edge-tts to 7.2.0")
+        except Exception as e:
+            print(f"❌ TTS error: {e}")
+
     try:
-        subprocess.run(["say", "-v", voice, "-o", out, text],
-                       check=False, timeout=30)
-        subprocess.run(["afplay", out], check=False)
-    except Exception as e:
-        print(f"[🎤︎︎ ERROR] say failed: {e}")
+        asyncio.run(_speak())
+    except RuntimeError:
+        # already inside a running loop (e.g. Alfred's telegram thread)
+        loop = asyncio.new_event_loop()
+        loop.run_until_complete(_speak())
+        loop.close()
 
 
 #+--|════════════════════════════════════════════════════════════════════
@@ -167,7 +241,6 @@ def speak(text, voice=THOMAS_VOICE):
 #+--|════════════════════════════════════════════════════════════════════
 
 # ─── WEB SERVER ───
-FAVICON_PATH = "/Users/olympynetworkco/Desktop/themes/alfred/favicon.ico"
 
 class AlfredHTTPHandler(http.server.SimpleHTTPRequestHandler):
     """SimpleHTTPRequestHandler + a guaranteed /favicon.ico from themes/alfred/."""
@@ -227,7 +300,7 @@ def start_web_server(port: int = 8080):
 # ─── DASHBOARD STATE WRITER ───
 def write_dashboard_state():
     """Write ALFRED's state to /Users/olympynetworkco/Desktop/data for HTML dashboard"""
-    DATA_DIR = "/Users/olympynetworkco/Desktop/data"
+
     try:
         files = []
         if os.path.exists(DATA_DIR):
@@ -274,26 +347,10 @@ def write_dashboard_state():
         log_error(f"  [🎤︎︎ ERROR.DASHBOARD-STATE] Failed to write dashboard state: {e}")
         return False
 
-#+--|════════════════════════════════════════════════════════════════════
-#+--|  the biography and paths
-#+--|════════════════════════════════════════════════════════════════════
-BASE = Path("/Users/olympynetworkco/Desktop/data")
-BASE.mkdir(parents=True, exist_ok=True)
-
-STATE_FILE  = BASE / "alfred.state.json"
-MEMORY_FILE = BASE / "alfred_memory.txt"
-GOALS_FILE  = BASE / "alfred_goals.json"
-
-#+--|════════════════════════════════════════════════════════════════════
-#+--| ALFRED'S BIO PATHS
-#+--|════════════════════════════════════════════════════════════════════
-BIO_LIVE = "/Users/olympynetworkco/Desktop/ollama/alfred-bio.json"
-BIO_STORAGE = "/Applications/python4/alfred/alfred-bio.json"
 
 #+--|════════════════════════════════════════════════════════════════════
 #+--| ALFRED'S BOOK — def load_book():
 #+--|════════════════════════════════════════════════════════════════════
-BOOK_FILE = BASE / "alfred_book.json"
 
 def load_book():
     if BOOK_FILE.exists():
@@ -694,22 +751,18 @@ def moltbook_sync():
             }
             MOLTBOOK_SYNC_FILE.write_text(json.dumps(sync_data, indent=2), encoding='utf-8')
 
-            print(f"\n[-▀V▀-]: Watchman is Checking")
-            print(f"{'═' * 50}{R}\n")               # your version + trailing newline
+            # ── Only speak up when something actually new happened ──
+            has_new = any(
+                "new posts" in l and "No new" not in l
+                for l in learnings
+            ) or any(l.startswith("[✎]") for l in learnings) \
+              or any(l.startswith("✓ Trending") for l in learnings)
 
-            print(f"🦞 {len(learnings)} things from Moltbook updates")
-            print("═" * 40)
-
-            print("[✎] ALFRED'S LEARNINGS")
-            print("═" * 40)
-
-            for learning in learnings[:10]:
-                clean = learning.replace('⎚-⎚ ', '').replace('⎙ ', '').replace('✓ ', '').replace('[✎] ', '')
-                print(f"  ⎙ {clean}")
-            print("═" * 40)
-
-            print(f"⚡-{len(learnings)} Proton given → (updated)")
-            print("═" * 40)
+            if has_new:
+                log_info(f"[🦞] Moltbook: {len(learnings)} learnings (new activity)")
+                alfred_log("SYNC", "Moltbook",
+                           f"🦞 {len(learnings)} learnings · {len(current_titles)} posts tracked",
+                           BG_CYAN)
 
         return learnings
 
@@ -737,27 +790,53 @@ def moltbook_force_sync():
         return "[〄] Sync failed. Check logs."
 
 #+--|════════════════════════════════════════════════════════════════════
-#+--| def start_moltbook_sync():
+#+--| def start_moltbook_sync():  — 3 reads a day (morning/afternoon/evening)
 #+--|════════════════════════════════════════════════════════════════════
+
+# Tracks the last date we synced in each slot: {"morning": "2026-11-16", ...}
+_moltbook_slot_state = {"morning": None, "afternoon": None, "evening": None}
+
+def _current_moltbook_slot():
+    """Return (slot_name, today_str) based on the hour, or (None, today)."""
+    hour = datetime.now().hour
+    today = datetime.now().strftime("%Y-%m-%d")
+    if 0 <= hour < 12:
+        return "morning", today
+    elif 12 <= hour < 18:
+        return "afternoon", today
+    else:
+        return "evening", today
 
 def start_moltbook_sync():
     def sync_loop():
+        # First pass immediately at startup (counts as whichever slot we're in)
         while True:
             try:
-                moltbook_sync()
-                time.sleep(120)
+                slot, today = _current_moltbook_slot()
+
+                # Have we already synced in this slot today?
+                if slot and _moltbook_slot_state.get(slot) != today:
+                    log_info(f"[🦞] Moltbook: {slot} read starting...")
+                    moltbook_sync()
+                    _moltbook_slot_state[slot] = today
+                    log_info(f"[🦞] Moltbook: {slot} read complete ({today})")
+
+                # Sleep 60s and re-check — cheap, no network
+                time.sleep(60)
+
             except KeyboardInterrupt:
                 log_info("[〄] Moltbook sync stopped by user")
                 break
             except Exception as e:
                 log_error(f"Moltbook sync loop error: {e}")
-                time.sleep(120)
+                time.sleep(300)
+
     thread = threading.Thread(target=sync_loop, daemon=True)
     thread.start()
-    log_info("[🌐+🦞] Moltbook sync loop started (every 2 minutes)")
+    log_info("[🌐+🦞] Moltbook sync loop started (3 reads/day: morning/afternoon/evening)")
 
 #+--|════════════════════════════════════════════════════════════════════
-#+--| THE VOICE — def load_telegram_config():
+#+--| THE VOICE — def load_telegram_config(): TELEGRAM TOKEN
 #+--|════════════════════════════════════════════════════════════════════
 
 TELEGRAM_FILE = "/Users/olympynetworkco/Desktop/telegram.json"
@@ -805,8 +884,8 @@ def load_telegram_config():
     # ===== DEFAULT BOT - ALWAYS AVAILABLE =====
     print("[TG] [⚠️-Config-json] No config found - using default Alfred bot")
     return {
-        'token': 'create-your-token-id',
-        'chat_id': 'create-your-chat-id'
+        'token': 'create-a-token:',
+        'chat_id': 'create-a-chat'
     }
 
 
@@ -829,11 +908,14 @@ def send_telegram(message, parse_mode=None):
             f"https://api.telegram.org/bot{cfg['token']}/sendMessage",
             data=msg, headers={"Content-Type": "application/json"}
         )
+
         urllib.request.urlopen(req, timeout=3, context=context)
-        print(f"[TG] Sent: {message[:80]}")
+        alfred_log("SENT", "Telegram", " ".join(message.split())[:160])
         return True
     except Exception as e:
-        print(f"[TG] Send failed: {e}")
+        alfred_log("FAIL", "Telegram", f"Send failed: {e}", BG_RED)
+
+
         # fall back to plain text if HTML parsing failed
         if parse_mode:
             try:
@@ -881,10 +963,13 @@ def listen_telegram():
                     return None
                 text = message.get('text', '')
                 photo = message.get('photo')
+
                 if text:
-                    print(f"[TG] checking....: {text}")
+                    alfred_log("RECV", "Telegram", " ".join(text.split())[:160], BG_CYAN)
                 elif photo:
-                    print(f"[TG] photo received ({len(photo)} sizes)")
+                    alfred_log("RECV", "Telegram", f"photo received ({len(photo)} sizes)", BG_CYAN)
+
+
                 return {"text": text, "photo": photo, "message": message}
         return None
     except Exception as e:
@@ -1061,11 +1146,6 @@ def fetch_and_save(url, dest_dir, filename, original_msg=""):
     return str(dest_dir / f"{filename}.html")
 
 #+--|════════════════════════════════════════════════════════════════════
-#+--|#+--| ─── TELEGRAM CHAT LOG (alfred-tg-chat.json) ───
-#+--|════════════════════════════════════════════════════════════════════
-#+--|
-
-#+--|════════════════════════════════════════════════════════════════════
 #+--| ─── TELEGRAM CHAT LOG (alfred-tg-chat.json) ───
 #+--|════════════════════════════════════════════════════════════════════
 TG_CHAT_FILE = BASE / "alfred-tg-chat.json"
@@ -1107,11 +1187,27 @@ def log_tg_message(role, text, extra=None):
         )
 
 
+#+--|════════════════════════════════════════════════════════════════════
+#+--|grip_join word text big text condensed  def _divider(text):
+#+--|════════════════════════════════════════════════════════════════════
+#+--|
+
 
 def _divider(text):
     """Send a divider message to Telegram AND log it."""
     send_telegram(text)
     log_tg_message("system", text)
+
+#+--|════════════════════════════════════════════════════════════════════
+#+--|grip_join word text big text condensed  def grip_join(lines):
+#+--|════════════════════════════════════════════════════════════════════
+#+--|
+
+
+# ─── Multi-line paste joiner (matches Thomas v2.1 grip_join) ───
+def grip_join(lines):
+    cleaned = [" ".join(l.split()) for l in lines if l.strip()]
+    return " : ".join(cleaned)
 
 
 #+--|════════════════════════════════════════════════════════════════════
@@ -1227,12 +1323,20 @@ def telegram_listener():
                 time.sleep(1)
                 continue
 
+#+--|════════════════════════════════════════════════════════════════════
+#+--|            # ── TEXT BRANCH ──
+#+--|════════════════════════════════════════════════════════════════════
+
             # ── TEXT BRANCH ──
             msg = incoming.get("text", "")
-            print(f"[TG] Received: {msg}")
+
 
             # ─── LOG INCOMING MESSAGE ───
             log_tg_message("owner", msg)
+
+            # ── Collapse multi-line paste into one flowing thought ──
+            if "\n" in msg:
+                msg = grip_join(msg.split("\n"))
 
             # ── Route to brain when JSON builder is active ──
             if _json_builder is not None or _html_builder is not None:
@@ -1274,22 +1378,36 @@ def telegram_listener():
                 continue
 
             # ===== DEFAULT RESPONSE =====
-            send_telegram(f"📨 Got it: {msg}...")
-            log_tg_message("alfred", "")          # ← empty placeholder
-
+            send_telegram(f"Master Art: {msg}...")
+            reply = ""
+            if not low.startswith(("thomas", "diana")):      # those are for the siblings
+                try:
+                    reply = (alfred_think(msg) or "").strip()
+                    reply = re.sub(r"<[^>]+>", " ", reply)    # score/weather cards come back as HTML
+                    reply = "\n".join(" ".join(l.split()) for l in reply.splitlines()).strip()
+                except Exception as e:
+                    log_error(f"TG think failed: {e}")
+                    reply = "🎩 I couldn't think that one through, Sir."
+            if reply:
+                if not reply.startswith("🎩"):
+                    reply = f"🎩 Alfred: {reply}"
+                send_telegram(reply[:3900])
+            log_tg_message("alfred", reply)
             time.sleep(2)
+
+
         except Exception as e:
             print(f"[TG] Listener error: {e}")
             time.sleep(5)
 
 
 #+--|════════════════════════════════════════════════════════════════════
-# ===== START TELEGRAM =====
+# ===== STARTUP =====
 #+--|════════════════════════════════════════════════════════════════════
 
 if load_telegram_config():
     print("[TG] ✓ Listener active")
-    speak("Hello Sir")
+    speak("Hello Sir")                       # ← now Thomas (en-GB-RyanNeural)
     send_telegram("🎩 threading ONLINE - configured✓....")
     threading.Thread(target=telegram_listener, daemon=True).start()
 else:
@@ -1364,28 +1482,29 @@ DEFAULT_RESPONSES = [
 #+--| THE BRAIN — intents dictionary and help dictionary
 #+--|════════════════════════════════════════════════════════════════════
 intents = {
-    "alfredscall":   ["call alfred"],
+    "alfredscall": ["call alfred"],
     "ls": ["ls "],
     "download": ["download"],
     "/python4": ["/python4"],
     "ask_deepseek": ["ask deepseek"],
-    "read": ["read aloud", "speak this", "read this text"],
-    "status": ["status", "stats"],
+    "read": ["read"],
+    "status": ["status"],
     "help": ["help"],
     "open": ["open"],
     "research": ["tell me about"],
     "search": ["search"],
     "remember": ["remember"],
     "goal": ["goal"],
-    "error": ["log error", "log an error", "error:", "bug:", "report a bug"],
+    "error": ["log error"],
     "tab": ["tab"],
     "moltbook": ["moltbook"],
     "grip": ["grip"],
-    "calculate": ["calculate", "calc", "compute", "formula"],
+    "calculate": ["calculate"],
     "media": ["open media"], # <--- ADD THIS
-    "time": ["time"], # <--- ADD THIS LINE
+    "time": ["what time is it"], # <--- ADD THIS LINE
     "appreciation": ["thank you"], # <--- ADD THIS
-    "weather": ["weather", "temperature", "forecast"],
+    "analyze graph": ["analyze graph"],
+    "weather": ["weather"],
     "json": ["make a json", "make a JSON"],
     "jsonshow": ["show json", "show Json"],
     "html": ["build html"],
@@ -1420,7 +1539,7 @@ def parse_intent(text):
 
 
 #+--|----------------------------------------------------------------------------------->>>>
-#+--| FOLDER LISTER ─── 1️⃣ Add a list_dir helper (put near json_grip in CHAPTER 5)
+#+--| FOLDER LISTER ─── 1️⃣ Add a list_dir helper (put near json_grip in )
 #+--|----------------------------------------------------------------------------------->>>>
 #+--|
 def list_directory(path, show_hidden=False):
@@ -1504,7 +1623,7 @@ def list_directory(path, show_hidden=False):
     return "\n".join(lines)
 
 #+--|----------------------------------------------------------------------------------->>>>
-#+--| JSONGRIP()─── 1️⃣ Add a list_dir helper (put near json_grip in CHAPTER 5) # ─── JSON 
+#+--| CHAPTER 6 : JSONGRIP()─── 1️⃣ Add a list_dir helper (put near json_grip in ) # ─── JSON 
 #+--| GRIP()
 #+--|----------------------------------------------------------------------------------->>>>
 #+--|
@@ -1999,8 +2118,9 @@ def check_live_scores(sport="nhl"):
 
 
 #+--|════════════════════════════════════════════════════════════════════
-
 # ─── HEADLINE VULTURE (unchanged) ──────────────────────────────────────
+#+--|════════════════════════════════════════════════════════════════════
+
 def get_watch_targets():
     """Dynamically builds the scoreboard URLs for yesterday and today."""
     today = datetime.now()
@@ -2343,6 +2463,8 @@ def alfred_mind(user_input, history=None, model="openai/gpt-oss-120b", image_pat
             "You are Alfred, a helpful AI assistant. "
             "Answer the user's question directly. Do not repeat the question back. "
             "Be concise. Address the user as Sir or Master Art. "
+            "Never end a reply with offers like 'how may I assist you further' or 'let me know if you need anything'. "
+            "Engage with the conversation instead: share a view, debate, or ask something back. "
             "CRITICAL: Do NOT output JSON unless the user explicitly asks for a JSON file or structure. "
             "If the user just says hello, thanks, or asks how you are, reply in plain English text."
             f"\nGraph Color Context: {color_context}"
@@ -2540,27 +2662,40 @@ def send_telegram_voice(mp3_path, caption=""):
 
 def alfred_voice_call():
     greeting = random.choice(ALFRED_CALL_GREETINGS)
-    out = "/Users/olympynetworkco/Desktop/data/alfred_call.m4a"
+    mp3_path = "/Users/olympynetworkco/Desktop/data/arthur_voice.mp3"
+    m4a_path = "/Users/olympynetworkco/Desktop/data/alfred_call.m4a"
 
-    # 1. Render
+    # 1. Render with Thomas (Edge TTS)
+    async def _render():
+        communicate = edge_tts.Communicate(greeting, THOMAS_VOICE)
+        await communicate.save(mp3_path)
     try:
-        subprocess.run(["say", "-v", THOMAS_VOICE, "-o", out, greeting],
-                       check=False, timeout=30)
+        asyncio.run(_render())
     except Exception as e:
         send_telegram("🎩 Alfred would have called, but TTS failed, sir.")
         return f"🎩 TTS failed, sir: {e}"
 
-    if not os.path.exists(out) or os.path.getsize(out) < 500:
-        send_telegram("🎩 say produced no audio, sir.")
+    if not os.path.exists(mp3_path) or os.path.getsize(mp3_path) < 500:
+        send_telegram("🎩 Thomas produced no audio, sir.")
         return "🎩 Audio render produced nothing."
 
-    # 2. Play locally
-    subprocess.run(["afplay", out], check=False)
+    # 2. Transcode MP3 → M4A for Telegram voice note
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", mp3_path, "-c:a", "aac", "-b:a", "64k", m4a_path],
+        check=False, capture_output=True
+    )
 
-    # 3. Telegram voice note
-    send_telegram_voice(out, caption="🎩 Alfred is calling, sir.")
+    # 3. Play locally
+    subprocess.run(["afplay", mp3_path], check=False)
 
-    # 4. Text line on Telegram
+    # 4. Telegram voice note (M4A)
+    if os.path.exists(m4a_path):
+        send_telegram_voice(m4a_path, caption="🎩 Alfred is calling, sir.")
+    else:
+        # fallback — send as audio document if ffmpeg missing
+        send_telegram("🎩 (voice note transcode failed — sending text instead)")
+
+    # 5. Text line on Telegram
     send_telegram(greeting)
 
     return f"🎩 {greeting}\n  📞 Telegram voice note sent."
@@ -4257,6 +4392,7 @@ def alfred_think(user_input):
                   ("make a json", "Generate JSON"),
                   ("build html", "Generate an HTML page"),
                   ("npm", "Run npm commands"),
+                  ("analyze graph", "Run chart screenshot analyze"),
                   ("schedule", "Schedule a task")]),
 
                 ('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/>'
@@ -4444,7 +4580,7 @@ def alfred_think(user_input):
   ══════════════════════════════════════════════════════════════════
     schedule                     — create calendar event in Mac by making a .ics
   ══════════════════════════════════════════════════════════════════
-    • what does this graph show? + drop a graph chart screenshot for alfred to showcase small 
+    • analyze graph + screenshot a graph alfred to showcase small 
     analysis
   ══════════════════════════════════════════════════════════════════
 
@@ -5103,9 +5239,13 @@ def start_gui_bridge():
                 try:
                     length = int(self.headers['Content-Length'])
                     post_data = json.loads(self.rfile.read(length).decode('utf-8'))
+
                     user_prompt = post_data.get('prompt', '')
                     chat_id = post_data.get('chat_id', f"chat-{int(time.time())}")
                     history = post_data.get('history', [])
+                    alfred_log("RECV", "Bridge", " ".join(user_prompt.split())[:160], BG_CYAN)   # ← once only
+
+
 
                     log_info(f"[GUI] prompt={user_prompt!r} chat_id={chat_id}")
 
@@ -5149,6 +5289,8 @@ def start_gui_bridge():
                     save_memory_turn(chat_id, "watchman", str(response_text),
                                      intention="response", context="gui")
 
+
+                    alfred_log("SENT", "Bridge", " ".join(re.sub(r"<[^>]+>", " ", str(response_text)).split())[:160])
                     response_json = json.dumps({"response": str(response_text)}).encode('utf-8')
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
@@ -5207,8 +5349,13 @@ threading.Thread(target=start_gui_bridge, daemon=True).start()
 def main():
     print(f"\n{CYN}================================================================={R}")
     alfred_log("INFO", "System", f"{BLU}{BOLD}🎩  Alfred watchman initializing...{R}", BG_CYAN)
+
+
     alfred_log("SENT", "System", f"{GRN}✓{R} Ready.", BG_GREEN)
     print(f"{CYN}=================================================================\n{R}")
+
+    print_alfred_banner()
+
 
     # ─── Anchor everything to the Desktop ───
     DESKTOP = "/Users/olympynetworkco/Desktop"
@@ -5232,12 +5379,9 @@ def main():
     alfred_log("SENT", "Network", "🌐 Web server booted")
 
     claw_watchdog()
-    send_telegram("🎩 - ✓ online.")
+    send_telegram("✓ online.")
 
-    if load_telegram_config():
-        listener_thread = threading.Thread(target=telegram_listener, daemon=True)
-        listener_thread.start()
-        alfred_log("SENT", "Telegram", "📨 Listener active")
+
 
     start_moltbook_sync()
     start_watch_loop()
@@ -5304,12 +5448,6 @@ def main():
             break
         except Exception as e:
             handle_error(str(e))
-#+--|════════════════════════════════════════════════════════════════════
-#+--| CHAPTER 1: turbo main execution
-#+--|════════════════════════════════════════════════════════════════════
-#+--|════════════════════════════════════════════════════════════════════
-#+--| CHAPTER 1: turbo main execution
-#+--|════════════════════════════════════════════════════════════════════
 #+--|════════════════════════════════════════════════════════════════════
 #+--| CHAPTER 1: turbo main execution
 #+--|════════════════════════════════════════════════════════════════════
