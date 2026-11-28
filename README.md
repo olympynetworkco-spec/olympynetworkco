@@ -58,4 +58,5 @@ Replace all instances of /Users/olympynetworkco/ with /Users/name/ in scripts , 
 
 Then run the script. The python4 command will work, and it will read/write to the correct folders.
 
+<img width="1530" height="1130" alt="pink-oly" src="https://github.com/user-attachments/assets/0a98c358-1e1c-4a42-b5c4-2567bf62b551" />
 
