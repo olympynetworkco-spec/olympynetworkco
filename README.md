@@ -11,7 +11,6 @@ this will create your shims to use any python method by using shebang method
 #!/usr/bin/env python4
 # -*- coding: utf-8 -*-
 <img width="800" height="583" alt="orange-oly" src="https://github.com/user-attachments/assets/8f403dfc-02c9-4363-abf6-7c77d7d64e0e" />
-<img width="800" height="562" alt="blue-oly" src="https://github.com/user-attachments/assets/63efe2cc-faa4-4944-97e4-32e9d38ed241" />
 
 in a terminal
 if you run and get an error message env: python4: No such file or directory
