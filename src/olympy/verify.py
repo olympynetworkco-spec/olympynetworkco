@@ -11,6 +11,10 @@ class Check:
     passed: bool
     detail: str = ""
 
+    def __post_init__(self) -> None:
+        if type(self.passed) is not bool:
+            raise TypeError("Check.passed must be a bool.")
+
 
 @dataclass(frozen=True)
 class VerificationReport:
@@ -25,8 +29,10 @@ def verify(checks: list[Check] | tuple[Check, ...]) -> VerificationReport:
     """Pass only when at least one check exists and every check passes."""
     collected = tuple(checks)
     blockers = tuple(check for check in collected if not check.passed)
+    if not collected:
+        blockers = (Check("verification checks", False, "At least one check is required."),)
     return VerificationReport(
-        passed=bool(collected) and not blockers,
+        passed=not blockers,
         blockers=blockers,
         checks=collected,
     )
@@ -40,7 +46,7 @@ class VerificationGate:
 
     def add(self, name: str, passed: bool, detail: str = "") -> Check:
         """Add a check and return the stored check."""
-        check = Check(name=name, passed=bool(passed), detail=detail)
+        check = Check(name=name, passed=passed, detail=detail)
         self.checks.append(check)
         return check
 
