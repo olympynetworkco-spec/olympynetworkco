@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 from importlib import resources
 import re
+from typing import Sequence
 
 from olympy import AGENT_NAMES
+from olympy.swarm import DecisionBoard, Verdict
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,8 @@ class Plan:
     mode: str
     steps: tuple[str, ...]
     writes_approved: bool
+    delivery_status: str
+    delivery_blockers: tuple[str, ...]
 
 
 def _parse_agent_yaml(text: str) -> dict[str, str | tuple[str, ...]]:
@@ -119,12 +123,19 @@ def _validate_repository(repository: str) -> None:
 
 
 def build_plan(
-    agent_name: str, repository: str, approve_write: bool = False
+    agent_name: str,
+    repository: str,
+    approve_write: bool = False,
+    votes: Sequence[tuple[str, Verdict | str]] | None = None,
 ) -> Plan:
     """Build a plan without performing any GitHub operations."""
     load_agent(agent_name)
     _validate_repository(repository)
     writes_approved = approve_write is True
+    board = DecisionBoard()
+    for agent, verdict in votes or ():
+        board.add_vote(agent, verdict)
+    decision = board.decide()
     return Plan(
         agent_name=agent_name,
         repository=repository,
@@ -136,4 +147,6 @@ def build_plan(
             "Request user approval before writes",
         ),
         writes_approved=writes_approved,
+        delivery_status="APPROVED" if decision.approved else "BLOCKED",
+        delivery_blockers=decision.blockers,
     )

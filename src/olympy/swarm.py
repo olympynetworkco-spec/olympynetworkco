@@ -1,10 +1,40 @@
 """A small decision board with an explicit Claude approval gate."""
 
 from dataclasses import dataclass
+from enum import Enum
 
 
 _AGENTS = {"robin", "muse", "alfred", "deepseek", "gemini", "claude"}
-_VERDICTS = {"PASS", "FAIL", "ABSTAIN"}
+
+
+class Verdict(str, Enum):
+    """Verdicts accepted by the decision board."""
+
+    APPROVE = "APPROVE"
+    REJECT = "REJECT"
+    ABSTAIN = "ABSTAIN"
+
+
+def parse_verdict(value: Verdict | str) -> Verdict:
+    """Normalize an allowed verdict and reject legacy PASS/FAIL values."""
+    if isinstance(value, Verdict):
+        return value
+    if not isinstance(value, str):
+        raise ValueError("Verdict must be APPROVE, REJECT, or ABSTAIN.")
+    normalized = value.strip().upper()
+    if normalized in {"PASS", "FAIL"}:
+        raise ValueError(
+            f"{value!r} is not a valid verdict; use APPROVE, REJECT, or ABSTAIN."
+        )
+    try:
+        return Verdict(normalized)
+    except ValueError as exc:
+        raise ValueError(
+            f"Unknown verdict {value!r}; use APPROVE, REJECT, or ABSTAIN."
+        ) from exc
+
+
+normalize_verdict = parse_verdict
 
 
 @dataclass(frozen=True)
@@ -12,7 +42,7 @@ class Vote:
     """One named agent's decision and rationale."""
 
     agent: str
-    verdict: str
+    verdict: Verdict
     reason: str = ""
 
 
@@ -31,33 +61,42 @@ class DecisionBoard:
     def __init__(self) -> None:
         self.votes: list[Vote] = []
 
-    def add_vote(self, agent: str, verdict: str, reason: str = "") -> Vote:
-        """Add a vote from a supported agent."""
+    def add_vote(
+        self, agent: str, verdict: Verdict | str, reason: str = ""
+    ) -> Vote:
+        """Add one vote from a supported agent."""
+        if not isinstance(agent, str) or not agent.strip():
+            raise ValueError("Agent name must be a non-empty string.")
         normalized_agent = agent.strip().lower()
-        normalized_verdict = verdict.strip().upper()
         if normalized_agent not in _AGENTS:
             raise ValueError(f"Unknown agent: {agent}")
-        if normalized_verdict not in _VERDICTS:
-            raise ValueError(f"Unknown verdict: {verdict}")
-        vote = Vote(agent=normalized_agent, verdict=normalized_verdict, reason=reason)
+        if any(vote.agent == normalized_agent for vote in self.votes):
+            raise ValueError(f"Agent {agent!r} has already voted.")
+        vote = Vote(
+            agent=normalized_agent,
+            verdict=parse_verdict(verdict),
+            reason=reason,
+        )
         self.votes.append(vote)
         return vote
 
     def decide(self) -> Decision:
-        """Approve only with a Claude PASS and a non-abstaining majority."""
+        """Approve only with a Claude APPROVE and a non-abstaining majority."""
         votes = tuple(self.votes)
         blockers: list[str] = []
         claude_votes = [vote for vote in votes if vote.agent == "claude"]
-        if not any(vote.verdict == "PASS" for vote in claude_votes):
-            blockers.append("A Claude PASS is required.")
-        if any(vote.verdict == "FAIL" for vote in claude_votes):
-            blockers.append("Claude FAIL blocks approval.")
+        if not claude_votes:
+            blockers.append("A Claude APPROVE vote is required.")
+        elif claude_votes[0].verdict is not Verdict.APPROVE:
+            blockers.append(
+                f"Claude voted {claude_votes[0].verdict.value}; Claude APPROVE is required."
+            )
 
-        counted = [vote for vote in votes if vote.verdict != "ABSTAIN"]
-        passes = sum(vote.verdict == "PASS" for vote in counted)
-        if counted and passes <= len(counted) // 2:
-            blockers.append("A majority of non-abstaining votes must PASS.")
-        elif not counted:
+        counted = [vote for vote in votes if vote.verdict is not Verdict.ABSTAIN]
+        approvals = sum(vote.verdict is Verdict.APPROVE for vote in counted)
+        if not counted:
             blockers.append("At least one non-abstaining vote is required.")
+        elif approvals <= len(counted) // 2:
+            blockers.append("A majority of non-abstaining votes must APPROVE.")
 
         return Decision(approved=not blockers, blockers=tuple(blockers), votes=votes)
