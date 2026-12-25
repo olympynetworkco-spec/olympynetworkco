@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Olympy Trends v2</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101827; color: #e7eef9; }
+    body { margin: 0; padding: 2rem; }
+    main { max-width: 1100px; margin: auto; }
+    h1 { margin-bottom: .35rem; }
+    .lede { color: #b2c1d6; margin-top: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+    article, section { background: #19263a; border: 1px solid #30435f; border-radius: .75rem; padding: 1rem; }
+    article h2 { font-size: 1.1rem; margin: 0 0 .5rem; color: #91d6ff; }
+    article p { margin: 0; line-height: 1.5; color: #d3deec; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .7rem; border-bottom: 1px solid #30435f; text-align: left; }
+    th { color: #91d6ff; }
+    caption { text-align: left; font-weight: 700; padding-bottom: .75rem; }
+    .status { color: #9ee6bd; }
+    @media (max-width: 600px) { body { padding: 1rem; } section { overflow-x: auto; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Olympy Trends v2</h1>
+      <p class="lede">A compact view of agent workflow patterns and the Olympy components that put them into practice.</p>
+    </header>
+    <section aria-labelledby="components-title">
+      <h2 id="components-title">Workflow components</h2>
+      <div class="grid">
+        <article><h2>Skills pack</h2><p>Four focused Markdown playbooks: screenshots, GitHub builds, mistakes, and sports swarms.</p></article>
+        <article><h2>Mistake memory</h2><p>Capture a mistake, derive a cause-to-fix rule, and recall it by keyword or tag.</p></article>
+        <article><h2>Verification gate</h2><p class="status">Named checks pass only when every required check succeeds.</p></article>
+        <article><h2>Model router</h2><p>Delegate quantitative or visual work while preserving Claude for final review.</p></article>
+        <article><h2>Swarm decision board</h2><p>Majority approval is required; a Claude PASS is mandatory and Claude FAIL blocks.</p></article>
+        <article><h2>Screenshot QA</h2><p>Check that an image exists and is larger than 10 KB; inspect the result visually.</p></article>
+        <article><h2>Claude eval gate</h2><p>Require the mean threshold, per-criterion floor, and Claude reviewer.</p></article>
+        <article><h2>DeepSeek Monte Carlo</h2><p>Run seeded binary-outcome and payout simulations reproducibly.</p></article>
+        <article><h2>Gemini algebra</h2><p>Calculate expected value, implied probability, break-even, and Kelly sizing.</p></article>
+      </div>
+    </section>
+    <section aria-labelledby="trend-table-title">
+      <h2 id="trend-table-title">Past-week GitHub trend themes</h2>
+      <table>
+        <caption>Trend themes mapped to Olympy components</caption>
+        <thead><tr><th scope="col">Theme</th><th scope="col">Olympy component</th><th scope="col">Practical use</th></tr></thead>
+        <tbody>
+          <tr><td>Agent skills packs</td><td>Skills loader</td><td>Reusable task instructions and guardrails</td></tr>
+          <tr><td>Persistent agent memory</td><td>Mistakes watchdog</td><td>Turn lessons into searchable rules</td></tr>
+          <tr><td>Verification and eval gates</td><td>Verify + Claude eval</td><td>Block on failed checks or weak criteria</td></tr>
+          <tr><td>Model routing</td><td>Task router</td><td>Match specialist work to a suitable model</td></tr>
+          <tr><td>Multi-agent swarms</td><td>Decision board</td><td>Combine agent votes with a Claude gate</td></tr>
+          <tr><td>Screenshot QA</td><td>Screenshot tool</td><td>Check capture size, dimensions, and visuals</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    document.documentElement.dataset.ready = "true";
+  </script>
+</body>
+</html>
